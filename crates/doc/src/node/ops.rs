@@ -517,7 +517,8 @@ impl Node {
         self.children()?.iter().find(|c| c.id == r.path)?.path_data()
     }
 
-    fn transform_scaled(&mut self, a: Affine, sc: &Scaling) {
+    /// The points this node's extras keep in document space move with it by `a`.
+    fn transform_extras(&mut self, a: Affine) {
         // A dimension's measurement moves with it.
         if let Some(e) = self.extras_if_any()
             && let Some(dimension) = &mut e.dimension
@@ -537,6 +538,10 @@ impl Node {
         {
             flare.transform(a);
         }
+    }
+
+    fn transform_scaled(&mut self, a: Affine, sc: &Scaling) {
+        self.transform_extras(a);
         // The path the objects are attached to, before it is transformed.
         let on_path_before = self.on_path_data().cloned();
         // A distorted image's placement nearest its corners, before they are transformed (`None`
