@@ -11441,3 +11441,4 @@ breakText	Glyphs	Glyfy
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	Upravit originál v:
 file-filter	Applications	Aplikace
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	Kdy tažení na plátně znovu sešije objekty se stehy: Během úprav se stehy překreslují během tažení; Po dokončení úpravy zůstanou staré stehy, dokud nepustíte.

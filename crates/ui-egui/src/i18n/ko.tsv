@@ -11061,3 +11061,4 @@ breakText	Glyphs	글리프
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	원본 편집 앱:
 file-filter	Applications	응용 프로그램
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	캔버스에서 드래그할 때 스티치가 있는 오브젝트를 다시 바느질하는 시점: 편집하는 동안은 드래그하면서 스티치를 다시 그리고, 편집이 끝날 때는 손을 뗄 때까지 이전 스티치를 유지합니다.

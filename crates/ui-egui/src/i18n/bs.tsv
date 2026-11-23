@@ -8615,3 +8615,4 @@ file-filter	Applications	Aplikacije
 	Save the fitted fabric as a file (.vcfabric), to load for designs sewn on this fabric	Sačuvaj prilagođenu tkaninu kao datoteku (.vcfabric), za učitavanje u dizajne vezene na ovoj tkanini
 	Click a compensation swatch and enter what it measures sewn, to fit the compensation.	Kliknite uzorak kompenzacije i unesite koliko mjeri vezen, da prilagodite kompenzaciju.
 	Compensation sheet: sewn with no compensation, to measure how far the fabric draws in at each stitch direction.	List kompenzacije: vezen bez kompenzacije, za mjerenje koliko se tkanina uvlači u svakom smjeru boda.
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	Kada povlačenje po platnu ponovo šije objekte s bodovima: Tokom uređivanja bodovi se ponovo crtaju dok povlačite; Kada se uređivanje završi, stari bodovi ostaju dok ne pustite.

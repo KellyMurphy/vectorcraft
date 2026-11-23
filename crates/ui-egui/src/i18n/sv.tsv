@@ -11548,3 +11548,4 @@ digits	Hindi	Hindi
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	Redigera original med:
 file-filter	Applications	Program
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	När ett drag på arbetsytan syr om objekt med stygn: Under redigering ritas stygnen om medan du drar; När redigeringen är klar ligger de gamla stygnen kvar tills du släpper.

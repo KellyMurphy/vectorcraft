@@ -11350,3 +11350,4 @@ file-filter	Applications	Uygulamalar
 	Save the fitted fabric as a file (.vcfabric), to load for designs sewn on this fabric	Uydurulan kumaşı, bu kumaşa dikilen tasarımlar için yüklemek üzere dosya olarak kaydet (.vcfabric)
 	Click a compensation swatch and enter what it measures sewn, to fit the compensation.	Telafiyi uydurmak için bir telafi örneğine tıklayın ve dikilmiş ölçüsünü girin.
 	Compensation sheet: sewn with no compensation, to measure how far the fabric draws in at each stitch direction.	Telafi sayfası: telafisiz dikilmiştir, kumaşın her dikiş yönünde ne kadar içeri çekildiğini ölçmek için.
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	Tuvalde sürüklemenin dikişli nesneleri ne zaman yeniden diktiği: Düzenlerken dikişler siz sürüklerken yeniden çizilir; Düzenleme bitince eski dikişler siz bırakana kadar kalır.

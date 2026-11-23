@@ -11368,3 +11368,4 @@ breakText	Glyphs	Glifos
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	Editar original con:
 file-filter	Applications	Aplicaciones
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	Cuándo un arrastre en el lienzo vuelve a coser los objetos con puntadas: Durante la edición, las puntadas se redibujan mientras arrastra; Al terminar la edición, se conservan las puntadas anteriores hasta que suelte.

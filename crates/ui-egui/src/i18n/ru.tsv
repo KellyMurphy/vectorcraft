@@ -11529,3 +11529,4 @@ shape	Open	Открытый
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	Редактировать оригинал в:
 file-filter	Applications	Приложения
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	Когда перетаскивание на холсте заново прошивает объекты со стежками: Во время редактирования стежки перерисовываются по ходу перетаскивания; По окончании редактирования старые стежки остаются, пока вы не отпустите кнопку.

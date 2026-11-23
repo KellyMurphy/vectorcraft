@@ -9606,3 +9606,4 @@ breakText	Glyphs	Γλύφοι
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	Επεξεργασία πρωτοτύπου με:
 file-filter	Applications	Εφαρμογές
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	Πότε ένα σύρσιμο στον καμβά ράβει ξανά τα αντικείμενα με βελονιές: Κατά την επεξεργασία, οι βελονιές τους ξανασχεδιάζονται όσο σέρνετε· Όταν τελειώσει η επεξεργασία, μένουν οι παλιές βελονιές μέχρι να αφήσετε.

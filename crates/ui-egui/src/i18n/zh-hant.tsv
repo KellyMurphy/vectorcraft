@@ -11133,3 +11133,4 @@ breakText	Glyphs	字符
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	編輯原稿所用應用程式：
 file-filter	Applications	應用程式
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	在畫布上拖曳時何時重新縫製帶針跡的物件：編輯時在拖曳過程中重繪針跡；編輯結束時在放開前保留原有針跡。

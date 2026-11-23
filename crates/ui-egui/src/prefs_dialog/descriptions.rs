@@ -301,6 +301,10 @@ pub(crate) const DESCRIPTIONS: &[(&str, &str)] = &[
         "Shows the artwork changing while you drag; off, outlines follow the drag and the artwork changes when you release. A ruler guide always moves as you drag.",
     ),
     (
+        "regenerateStitches",
+        "When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.",
+    ),
+    (
         "renderThreads",
         "How many worker threads draw the artwork; -1 uses one fewer than the cores VectorCraft may use, at most 8, and 0 uses none. The web version always uses none.",
     ),

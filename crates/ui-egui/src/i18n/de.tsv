@@ -11065,3 +11065,4 @@ breakText	Glyphs	Glyphen
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	Original bearbeiten mit:
 file-filter	Applications	Anwendungen
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	Wann ein Ziehen auf der Zeichenfläche bestickte Objekte neu näht: Während der Bearbeitung werden die Stiche beim Ziehen neu gezeichnet; Am Ende der Bearbeitung bleiben die alten Stiche, bis Sie loslassen.

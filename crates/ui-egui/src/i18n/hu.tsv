@@ -11411,3 +11411,4 @@ breakText	Glyphs	Glifák
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	Eredeti szerkesztése ezzel:
 file-filter	Applications	Alkalmazások
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	Mikor varrja újra a vásznon végzett húzás az öltéses objektumokat: Szerkesztés közben az öltések húzás közben újrarajzolódnak; A szerkesztés végén a régi öltések maradnak, amíg el nem engedi.

@@ -11513,3 +11513,4 @@ swatch	Yellow Green	Verde-amarelado
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	Editar original com:
 file-filter	Applications	Aplicativos
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	Quando arrastar na tela costura de novo os objetos com pontos: Durante a edição, os pontos são redesenhados enquanto você arrasta; Ao terminar a edição, os pontos antigos ficam até você soltar.

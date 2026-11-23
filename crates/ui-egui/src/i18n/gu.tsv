@@ -6295,3 +6295,4 @@ swatch	[Registration]	[રજિસ્ટ્રેશન]
 	Save the fitted fabric as a file (.vcfabric), to load for designs sewn on this fabric	ફિટ કરેલા કાપડને ફાઇલ તરીકે સાચવો (.vcfabric), આ કાપડ પર ભરાતી ડિઝાઇનમાં લોડ કરવા માટે
 	Click a compensation swatch and enter what it measures sewn, to fit the compensation.	કમ્પેન્સેશન ફિટ કરવા માટે કમ્પેન્સેશન નમૂના પર ક્લિક કરો અને ભર્યા પછી તે કેટલું માપે છે તે દાખલ કરો.
 	Compensation sheet: sewn with no compensation, to measure how far the fabric draws in at each stitch direction.	કમ્પેન્સેશન શીટ: કમ્પેન્સેશન વગર ભરેલી, દરેક ટાંકા દિશામાં કાપડ કેટલું અંદર ખેંચાય છે તે માપવા માટે.
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	કૅન્વાસ પર ખેંચવાથી ટાંકાવાળા ઑબ્જેક્ટ ક્યારે ફરી સીવાય છે: સંપાદન દરમિયાન, ખેંચતી વખતે જ તેમના ટાંકા ફરી દોરાય છે; સંપાદન પૂરું થાય ત્યારે, છોડો ત્યાં સુધી જૂના ટાંકા જ રહે છે.

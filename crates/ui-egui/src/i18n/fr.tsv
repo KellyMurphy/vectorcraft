@@ -11426,3 +11426,4 @@ breakText	Glyphs	Glyphes
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	Modifier l’original avec :
 file-filter	Applications	Applications
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	Quand un glissement sur le plan de travail recoud les objets brodés : Pendant la modification, leurs points sont redessinés pendant le glissement ; À la fin de la modification, les anciens points restent jusqu’au relâchement.

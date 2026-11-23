@@ -11711,3 +11711,4 @@ file-filter	Applications	აპლიკაციები
 	Save the fitted fabric as a file (.vcfabric), to load for designs sewn on this fabric	მორგებული ქსოვილის ფაილად შენახვა (.vcfabric), ამ ქსოვილზე ნაქარგ დიზაინებში ჩასატვირთად
 	Click a compensation swatch and enter what it measures sewn, to fit the compensation.	მოსარგებად დააწკაპუნეთ კომპენსაციის ნიმუშზე და შეიყვანეთ მისი ნაქარგი ზომა.
 	Compensation sheet: sewn with no compensation, to measure how far the fabric draws in at each stitch direction.	კომპენსაციის ფურცელი: ნაქარგი კომპენსაციის გარეშე, რომ გაიზომოს, რამდენად იკუმშება ქსოვილი ნაკერის თითოეული მიმართულებით.
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	როდის კერავს ტილოზე გადათრევა ნაკერიან ობიექტებს ხელახლა: რედაქტირებისას ნაკერები თავიდან იხატება გადათრევისას; რედაქტირების დასრულებისას ძველი ნაკერები რჩება, სანამ არ გაუშვებთ.

@@ -11518,3 +11518,4 @@ breakText	Glyphs	Glyffer
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	Redigér original med:
 file-filter	Applications	Programmer
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	Hvornår et træk på lærredet syr objekter med sting igen: Under redigering tegnes stingene igen, mens du trækker; Når redigeringen slutter, bliver de gamle sting, til du slipper.

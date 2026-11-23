@@ -9689,3 +9689,4 @@ breakText	Glyphs	Merkit
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	Muokkaa alkuperäistä sovelluksella:
 file-filter	Applications	Sovellukset
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	Milloin vetäminen piirtoalueella ompelee pistoillisia objekteja uudelleen: Muokattaessa pistot piirretään uudelleen vedon aikana; Kun muokkaus päättyy, vanhat pistot pysyvät, kunnes päästät irti.

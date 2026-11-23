@@ -9306,3 +9306,4 @@ breakText	Glyphs	Glyph
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	Chỉnh sửa bản gốc bằng:
 file-filter	Applications	Ứng dụng
+	When a drag on the canvas sews stitched objects again: While Editing redraws their stitches as you drag; When the Edit Ends keeps the old stitches until you release.	Khi nào thao tác kéo trên canvas khâu lại các đối tượng có mũi khâu: Trong khi chỉnh sửa vẽ lại mũi khâu ngay khi bạn kéo; Khi chỉnh sửa xong giữ mũi khâu cũ cho đến khi bạn thả.
