@@ -221,6 +221,24 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("view.outline", "Outline", "Cmd+Y", "{} toggle Outline/Preview"),
     ("view.pixelPreview", "Pixel Preview", "Cmd+Alt+Y", "{}"),
+    (
+        "view.stitchPreview",
+        "Stitch Preview",
+        "",
+        "{} toggle: draw the embroidery design's stitches (embroidery.stitches) over the art, on a fabric-coloured artboard",
+    ),
+    (
+        "view.stitchDensity",
+        "Stitch Density",
+        "",
+        "{} toggle: in Stitch Preview (turned on with it), a heat map of the needle holes per mm² (embroidery.density), red where the design checker finds it too dense",
+    ),
+    (
+        "view.realisticStitches",
+        "Realistic Stitches",
+        "",
+        "{} toggle: Stitch Preview (turned on with it) draws the design as it will look sewn: each stitch a shaded, twisted thread with its sheen and shadow, on the fabric's texture and colour (embroidery.setup fabricTexture, fabricColor), untrimmed jumps as loose thread; the same picture as embroidery.preview {style: realistic}",
+    ),
     ("view.trimView", "Trim View", "", "{} toggle: hide everything outside the artboards"),
     ("view.cornerWidget", "Hide Corner Widget", "", "{} toggle the live corner widgets"),
     (
@@ -485,6 +503,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "Actual Size",
         "Cmd+1",
         "{} 100%: with Display Print Size at 100% Zoom off, one document point per screen point; on, one document inch fills 96 screen points (an inch at the system's reference density, whatever the display scaling); the same at every UI Scaling",
+    ),
+    (
+        "view.realSize",
+        "Real Size",
+        "",
+        "{} zoom so the document shows at its true size on this screen (a millimetre of the design is a millimetre on the glass, to hold a garment or a ruler against), centred on the selection, else the art, else the artboard. The screen's density is Preferences › General › Screen Resolution for Real Size (prefs key screenPpi, device pixels per inch, set by View › Calibrate Real Size…); when it isn't set (0), the system's reference density, 96 per inch at its display scale, which is only roughly to scale → {zoom, ppi, calibrated}",
+    ),
+    (
+        "view.calibrateRealSize",
+        "Calibrate Real Size…",
+        "",
+        "{} open Calibrate Real Size (dialog `calibrateRealSize`, fields ppi (device pixels per inch, 30–1200), reference: card|ruler, measured (mm, optional), auto): it draws a bar as long as the reference at that density (card: a bank card's width, 85.60 mm, ISO/IEC 7810 ID-1; ruler: 100 mm); drag the bar's end until it matches the card or ruler held against the screen, or type what the bar measures; OK runs prefs.set {key: screenPpi, value: ppi}, or 0 after Reset (not calibrated)",
     ),
     ("view.setZoom", "Set Zoom", "", "{zoom: percent, center?: [x,y]}"),
     (
@@ -1622,7 +1652,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "file.exportAs",
         "Export As…",
         "",
-        "{format?, useArtboards?, range?} opens Export As (then the format's options); with {path, …document.export options} writes the file(s) → {path, warnings, files?}; exportSelection: true writes the selection alone, cropped to it, as document.exportSelection writes it (artboard options are not used); under automation read roots, an SVG or SVGZ, or a file that carries the native document, is refused while the document links a JavaScript file outside them, or while the file would name a linked image's file outside them, as document.export refuses it",
+        "{format?: a format id, or machine for the document's embroidery machine format (embroidery.setup machineFormat), useArtboards?, range?} opens Export As (then the format's options); with {path, …document.export options} writes the file(s) → {path, warnings, files?}; exportSelection: true writes the selection alone, cropped to it, as document.exportSelection writes it (artboard options are not used); under automation read roots, an SVG or SVGZ, or a file that carries the native document, is refused while the document links a JavaScript file outside them, or while the file would name a linked image's file outside them, as document.export refuses it",
     ),
     (
         "ui.fileInfoDialog",
