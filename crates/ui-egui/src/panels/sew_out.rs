@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 
 use super::{pstate, set_pstate};
 use crate::VectorcraftApp;
-use crate::theme::Tokens;
-use crate::widgets;
+use crate::embroidery_tokens::Tokens;
+use crate::embroidery_widgets as widgets;
 
 pub const ID: &str = "sewOut";
 const LABEL_W: f32 = 64.0;
@@ -198,11 +198,13 @@ fn compensation(app: &mut VectorcraftApp, ui: &mut Ui, fit: &Value) {
                 Ok(r) => {
                     let id = r["fabric"]["id"].as_str().filter(|i| !i.is_empty()).unwrap_or("fabric").to_string();
                     let file = format!("{id}.{}", vectorcraft_embroidery::fabrics::FILE_EXT);
-                    crate::picks::button(app, move |app| {
-                        if let Err(e) = crate::io::save_command_output_named(app, "embroidery.saveFabric", &file, json!({})) {
+                    {
+                        if let Err(e) =
+                            crate::io::save_command_output_named(app, "embroidery.saveFabric", &file, json!({}), |_, _| Ok(serde_json::Value::Null))
+                        {
                             app.status(e);
                         }
-                    });
+                    }
                 }
                 Err(e) => app.status(e),
             }
@@ -350,7 +352,7 @@ mod tests {
 
     fn frame(app: &mut VectorcraftApp) -> Vec<String> {
         let ctx = egui::Context::default();
-        crate::theme::install_fonts(&ctx);
+        crate::testing::install(&ctx);
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| show(app, ui));
         out.textures_delta.clear();
         let mut v = vec![];
@@ -398,7 +400,7 @@ mod tests {
         let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
         app.session.execute("embroidery.testSheet", &json!({"sections": ["compensation0"]})).unwrap();
         let ctx = egui::Context::default();
-        crate::theme::install_fonts(&ctx);
+        crate::testing::install(&ctx);
         let shown = |app: &mut VectorcraftApp| {
             let mut out = ctx.run_ui(egui::RawInput::default(), |ui| show(app, ui));
             out.textures_delta.clear();

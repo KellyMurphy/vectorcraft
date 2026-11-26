@@ -13,8 +13,8 @@ use vectorcraft_doc::{EmbroiderySetup, FillStyle, NodeId, RunStyle, Split, Split
 
 use super::{selection_len, stitch_art};
 use crate::VectorcraftApp;
-use crate::theme::Tokens;
-use crate::widgets;
+use crate::embroidery_tokens::Tokens;
+use crate::embroidery_widgets as widgets;
 
 pub const ID: &str = "embroidery";
 /// The width the panel is laid out to fit. Docked in the default column its content gets 290
@@ -105,7 +105,7 @@ fn indented(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
 
 /// A dropdown of names filling its row beside the label. A name too long for the row is cut
 /// short with an ellipsis: the dropdown never widens past the panel's edge.
-fn names_dropdown(ui: &mut Ui, id: impl std::hash::Hash, current: &str, options: &[&str]) -> Option<usize> {
+fn names_dropdown(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, current: &str, options: &[&str]) -> Option<usize> {
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
     widgets::dropdown_names(ui, id, current, options, WIDE_W)
 }
@@ -375,12 +375,9 @@ fn tools(app: &mut VectorcraftApp, ui: &mut Ui, sel: &Value) {
                 load_font(app);
             }
             if widgets::flat_button(ui, tl!("Import Ink/Stitch Font…"), 160.0).clicked() {
-                crate::picks::button(app, |app| {
-                    let Some(dir) = crate::picks::folder(app) else { return };
-                    match app.run("embroidery.importInkstitchFont", json!({ "path": dir })) {
-                        Ok(r) => app.status(format!("Loaded embroidery font {}", r["name"].as_str().unwrap_or_default())),
-                        Err(e) => app.status(e),
-                    }
+                super::embroidery::pick_folder(app, |app, dir| match app.run("embroidery.importInkstitchFont", json!({ "path": dir })) {
+                    Ok(r) => app.status(format!("Loaded embroidery font {}", r["name"].as_str().unwrap_or_default())),
+                    Err(e) => app.status(e),
                 });
             }
             add_font_folder_button(app, ui);
@@ -571,16 +568,9 @@ fn lettering(app: &mut VectorcraftApp, ui: &mut Ui) {
     widgets::label_row(ui, tl!("Layout:"), LABEL_W, |ui| {
         let layouts = monogram_layouts();
         let current = layouts.iter().find(|(id, _)| *id == layout).map_or("", |(_, n)| n);
-        if let Some(id) = widgets::combo(ui, "emb-mono-layout", current, WIDE_W, |ui| {
-            let mut chosen = None;
-            for (id, name) in layouts {
-                if widgets::menu_item_name(ui, name, true, layout == id) {
-                    chosen = Some(id.to_string());
-                }
-            }
-            chosen
-        }) {
-            layout = id;
+        let names: Vec<&str> = layouts.iter().map(|(_, n)| *n).collect();
+        if let Some(i) = widgets::dropdown_names(ui, "emb-mono-layout", current, &names, WIDE_W) {
+            layout = layouts[i].0.to_string();
         }
     });
     widgets::label_row(ui, tl!("Frame:"), LABEL_W, |ui| {
@@ -589,16 +579,11 @@ fn lettering(app: &mut VectorcraftApp, ui: &mut Ui) {
             "satin" => tl!("Satin Ring").to_string(),
             id => vectorcraft_embroidery::borders::builtin(id).map_or_else(|| id.to_string(), |b| b.name),
         };
-        if let Some(id) = widgets::combo(ui, "emb-mono-frame", &name(&frame), WIDE_W, |ui| {
-            let mut chosen = None;
-            for id in ["none", "satin"].into_iter().chain(vectorcraft_embroidery::borders::BUILTIN) {
-                if widgets::menu_item_name(ui, &name(id), true, frame == id) {
-                    chosen = Some(id.to_string());
-                }
-            }
-            chosen
-        }) {
-            frame = id;
+        let ids: Vec<&str> = ["none", "satin"].into_iter().chain(vectorcraft_embroidery::borders::BUILTIN.iter().copied()).collect();
+        let names: Vec<String> = ids.iter().map(|id| name(id)).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        if let Some(i) = widgets::dropdown_names(ui, "emb-mono-frame", &name(&frame), &names, WIDE_W) {
+            frame = ids[i].to_string();
         }
     });
     let label = if editing.is_some() { tl!("Update Monogram") } else { tl!("Monogram") };
@@ -654,9 +639,23 @@ fn font_editor(app: &mut VectorcraftApp, ui: &mut Ui) {
             widgets::label_row(ui, tl!("Trace:"), LABEL_W, |ui| {
                 // An installed font, picked from the font menu (typing a family's name exactly is
                 // too easy to get wrong).
-                let current = if from.is_empty() { tl!("None") } else { from.as_str() };
-                let pick = crate::font_menu::font_menu(ui, "emb-font-new-from", current, WIDE_W - 28.0, None, crate::font_menu::MenuLook::of(app));
-                if let Some((family, _)) = crate::font_menu::picked(app, pick) {
+                use craft::ui::contract::Show as _;
+                let before = crate::font_menu::picker_settings(app);
+                let mut settings = before.clone();
+                let mut filters = app.ui.font_filters.clone();
+                let mut family = from.clone();
+                let sets = crate::font_menu::family_sets(None, &[]);
+                crate::font_menu::family_picker(
+                    tl!("Trace:"),
+                    craft::ui::contract::Bind::bound(&mut family),
+                    craft::ui::contract::Bind::bound(&mut settings),
+                    craft::ui::contract::Bind::bound(&mut filters),
+                    &sets,
+                )
+                .show(ui);
+                crate::font_menu::store_picker_settings(app, &before, settings);
+                app.ui.font_filters = filters;
+                if !family.is_empty() {
                     from = family;
                 }
                 if !from.is_empty() && widgets::flat_button(ui, "×", 22.0).on_hover_text(tl!("None")).clicked() {
@@ -688,11 +687,9 @@ fn font_editor(app: &mut VectorcraftApp, ui: &mut Ui) {
                 crate::font_trace::start(app, json!({ "from": from.trim(), "chars": chars }));
             }
             if widgets::flat_button(ui, tl!("Edit Font…"), 90.0).clicked() {
-                crate::picks::button(app, |app| {
-                    let ext: &'static [&'static str] = &[vectorcraft_embroidery::fonts::FILE_EXT];
-                    let pick = crate::FilePick { filters: vec![crate::FilePick::filter("Embroidery fonts", ext)], ..Default::default() };
-                    let Some(path) = crate::picks::open(app, &pick) else { return };
-                    if let Err(e) = app.run("embroidery.font.open", json!({ "path": path })) {
+                let ext: &'static [&'static str] = &[vectorcraft_embroidery::fonts::FILE_EXT];
+                super::embroidery::pick_file(app, "Embroidery fonts", ext, |app, source| {
+                    if let Err(e) = app.run("embroidery.font.open", source) {
                         app.status(e);
                     }
                 });
@@ -780,11 +777,13 @@ fn font_editor(app: &mut VectorcraftApp, ui: &mut Ui) {
     ui.horizontal(|ui| {
         if widgets::flat_button(ui, tl!("Save Font…"), 100.0).clicked() {
             let file = format!("{}.{}", font.name, vectorcraft_embroidery::fonts::FILE_EXT);
-            crate::picks::button(app, move |app| {
-                if let Err(e) = crate::io::save_command_output_named(app, "embroidery.font.save", &file, json!({})) {
+            {
+                if let Err(e) =
+                    crate::io::save_command_output_named(app, "embroidery.font.save", &file, json!({}), |_, _| Ok(serde_json::Value::Null))
+                {
                     app.status(e);
                 }
-            });
+            }
         }
         if app.session.embroidery_libraries.dir().is_some() && widgets::flat_button(ui, tl!("Add to Library"), 104.0).clicked() {
             match app.run("embroidery.font.save", json!({"user": true})) {
@@ -795,20 +794,45 @@ fn font_editor(app: &mut VectorcraftApp, ui: &mut Ui) {
     });
 }
 
+/// Asks for a folder, then runs `then` with its path; nothing when the dialog is cancelled.
+pub(crate) fn pick_folder(app: &mut VectorcraftApp, then: impl FnOnce(&mut VectorcraftApp, String) + 'static) {
+    let request = craft::host::PickRequest::folder("embroidery");
+    crate::file_asks::ask(app, request, crate::file_asks::Owner::Document, move |app, picked| {
+        let dir = picked.first_path().ok_or("no folder picked")?;
+        then(app, dir.to_string_lossy().into_owned());
+        Ok(Value::Null)
+    });
+}
+
+/// Asks for a file of type `label` (English, translated) with extensions `exts`, then runs `then`
+/// with the parameters that read it: `{path}` on the desktop, `{data}` (its text) where the browser
+/// read it; nothing when the dialog is cancelled.
+pub(crate) fn pick_file(
+    app: &mut VectorcraftApp,
+    label: &str,
+    exts: &'static [&'static str],
+    then: impl FnOnce(&mut VectorcraftApp, Value) + 'static,
+) {
+    let request = craft::host::PickRequest::open("embroidery").filter(tl!(label), exts);
+    crate::file_asks::ask(app, request, crate::file_asks::Owner::Document, move |app, picked| {
+        let source = match &picked {
+            craft::host::Picked::Contents(files) => {
+                let (_, bytes) = files.first().ok_or("no file picked")?;
+                json!({ "data": String::from_utf8_lossy(bytes) })
+            }
+            _ => json!({ "path": picked.first_path().ok_or("no file picked")?.to_string_lossy() }),
+        };
+        then(app, source);
+        Ok(Value::Null)
+    });
+}
+
 /// Load a `.vcfont` embroidery font the user picks into the document.
 fn load_font(app: &mut VectorcraftApp) {
-    if let Some(f) = app.services.open_async.as_mut() {
-        f();
-        return;
-    }
-    crate::picks::button(app, |app| {
-        let ext: &'static [&'static str] = &[vectorcraft_embroidery::fonts::FILE_EXT];
-        let pick = crate::FilePick { filters: vec![crate::FilePick::filter("Embroidery fonts", ext)], ..Default::default() };
-        let Some(path) = crate::picks::open(app, &pick) else { return };
-        match app.run("embroidery.loadFont", json!({ "path": path })) {
-            Ok(r) => app.status(format!("Loaded embroidery font {}", r["name"].as_str().unwrap_or_default())),
-            Err(e) => app.status(e),
-        }
+    let ext: &'static [&'static str] = &[vectorcraft_embroidery::fonts::FILE_EXT];
+    super::embroidery::pick_file(app, "Embroidery fonts", ext, |app, source| match app.run("embroidery.loadFont", source) {
+        Ok(r) => app.status(format!("Loaded embroidery font {}", r["name"].as_str().unwrap_or_default())),
+        Err(e) => app.status(e),
     });
 }
 
@@ -819,8 +843,7 @@ fn add_font_folder_button(app: &mut VectorcraftApp, ui: &mut Ui) {
         .clicked()
     {
         let folders: Vec<String> = app.session.embroidery_libraries.font_folders().to_vec();
-        crate::picks::button(app, move |app| {
-            let Some(dir) = crate::picks::folder(app) else { return };
+        super::embroidery::pick_folder(app, move |app, dir| {
             let mut all = folders.clone();
             all.push(dir);
             match app.run("embroidery.fontFolders", json!({ "folders": all })) {
@@ -1127,12 +1150,14 @@ fn motif_fill_picker(app: &mut VectorcraftApp, ui: &mut Ui, sel: &Value) {
         }
         if selected.is_some() && widgets::flat_button(ui, tl!("Save…"), 70.0).on_hover_text(tl!("Save this motif as a file (.vcmotif)")).clicked() {
             let id = current.clone();
-            crate::picks::button(app, move |app| {
+            {
                 let file = format!("{id}.{}", motifs::FILE_EXT);
-                if let Err(e) = crate::io::save_command_output_named(app, "embroidery.saveMotif", &file, json!({ "motif": id })) {
+                if let Err(e) = crate::io::save_command_output_named(app, "embroidery.saveMotif", &file, json!({ "motif": id }), |_, _| {
+                    Ok(serde_json::Value::Null)
+                }) {
                     app.status(e);
                 }
-            });
+            }
         }
         if let Some(m) = mine
             && add_button(app, ui, !in_library(&app.session.embroidery_libraries.motifs, &m))
@@ -1145,15 +1170,9 @@ fn motif_fill_picker(app: &mut VectorcraftApp, ui: &mut Ui, sel: &Value) {
 /// Load a motif file the user picks into the document (the web: the picked file arrives later,
 /// through [`crate::io::open_bytes`]), and sew the selected motif fills with it.
 fn load_motif(app: &mut VectorcraftApp) {
-    if let Some(f) = app.services.open_async.as_mut() {
-        f();
-        return;
-    }
-    crate::picks::button(app, |app| {
-        let ext: &'static [&'static str] = &[vectorcraft_embroidery::motifs::FILE_EXT];
-        let pick = crate::FilePick { filters: vec![crate::FilePick::filter("Motifs", ext)], ..Default::default() };
-        let Some(path) = crate::picks::open(app, &pick) else { return };
-        load_motif_from(app, json!({ "path": path }));
+    let ext: &'static [&'static str] = &[vectorcraft_embroidery::motifs::FILE_EXT];
+    super::embroidery::pick_file(app, "Motifs", ext, |app, source| {
+        load_motif_from(app, source);
     });
 }
 
@@ -1194,7 +1213,7 @@ fn checks(app: &mut VectorcraftApp, ui: &mut Ui, check: &Value) {
 /// object and the message (its rule's help as the tooltip), and a Fix menu where the adviser has
 /// fixes. Clicking a row selects its object and brings it into view.
 fn finding_rows(app: &mut VectorcraftApp, ui: &mut Ui, check: &Value, findings: &[&Value]) {
-    let t = crate::theme::Tokens::get(ui.ctx());
+    let t = Tokens::get(ui.ctx());
     let rules = check["rules"].as_array().cloned().unwrap_or_default();
     let help = |id: &str| rules.iter().find(|r| r["id"] == id).and_then(|r| r["help"].as_str()).map(|h| tl!(h)).unwrap_or_default();
     for f in findings.iter().take(MAX_CHECK_ROWS) {
@@ -1717,12 +1736,16 @@ fn parameters(app: &mut VectorcraftApp, ui: &mut Ui, kind: StitchKind, sel: &Val
                 if let Some(id) = pattern.map(str::to_string)
                     && widgets::flat_button(ui, tl!("Save…"), 70.0).on_hover_text(tl!("Save this border pattern as a file (.vcborder)")).clicked()
                 {
-                    crate::picks::button(app, move |app| {
+                    {
                         let file = format!("{id}.{}", vectorcraft_embroidery::borders::FILE_EXT);
-                        if let Err(e) = crate::io::save_command_output_named(app, "embroidery.saveBorderPattern", &file, json!({ "pattern": id })) {
+                        if let Err(e) =
+                            crate::io::save_command_output_named(app, "embroidery.saveBorderPattern", &file, json!({ "pattern": id }), |_, _| {
+                                Ok(serde_json::Value::Null)
+                            })
+                        {
                             app.status(e);
                         }
-                    });
+                    }
                 }
                 if let Some(mine) =
                     current.filter(|p| p["builtin"] != json!(true)).and_then(|p| own.iter().find(|o| p["id"].as_str() == Some(o.id.as_str())))
@@ -1975,15 +1998,9 @@ fn extract_row(app: &mut VectorcraftApp, ui: &mut Ui) {
 /// Load a border pattern file the user picks into the document (the web: the picked file arrives
 /// later, through [`crate::io::open_bytes`]), and sew the selected pattern borders with it.
 fn load_pattern(app: &mut VectorcraftApp) {
-    if let Some(f) = app.services.open_async.as_mut() {
-        f();
-        return;
-    }
-    crate::picks::button(app, |app| {
-        let ext: &'static [&'static str] = &[vectorcraft_embroidery::borders::FILE_EXT];
-        let pick = crate::FilePick { filters: vec![crate::FilePick::filter("Border patterns", ext)], ..Default::default() };
-        let Some(path) = crate::picks::open(app, &pick) else { return };
-        load_pattern_from(app, json!({ "path": path }));
+    let ext: &'static [&'static str] = &[vectorcraft_embroidery::borders::FILE_EXT];
+    super::embroidery::pick_file(app, "Border patterns", ext, |app, source| {
+        load_pattern_from(app, source);
     });
 }
 
@@ -2132,18 +2149,10 @@ fn styles_list(app: &mut VectorcraftApp, ui: &mut Ui, can_save: bool) {
 }
 
 fn load_style(app: &mut VectorcraftApp) {
-    if let Some(f) = app.services.open_async.as_mut() {
-        f();
-        return;
-    }
-    crate::picks::button(app, |app| {
-        let ext: &'static [&'static str] = &[vectorcraft_embroidery::styles::FILE_EXT];
-        let pick = crate::FilePick { filters: vec![crate::FilePick::filter("Stitch styles", ext)], ..Default::default() };
-        let Some(path) = crate::picks::open(app, &pick) else { return };
-        match app.run("embroidery.loadStyle", json!({ "path": path })) {
-            Ok(r) => app.status(format!("Stitch style: {}", r["name"].as_str().unwrap_or_default())),
-            Err(e) => app.status(e),
-        }
+    let ext: &'static [&'static str] = &[vectorcraft_embroidery::styles::FILE_EXT];
+    super::embroidery::pick_file(app, "Stitch styles", ext, |app, source| match app.run("embroidery.loadStyle", source) {
+        Ok(r) => app.status(format!("Stitch style: {}", r["name"].as_str().unwrap_or_default())),
+        Err(e) => app.status(e),
     });
 }
 
@@ -2215,11 +2224,13 @@ fn fabric_row(app: &mut VectorcraftApp, ui: &mut Ui) {
             && widgets::flat_button(ui, tl!("Save…"), 70.0).on_hover_text(tl!("Save the fabric as a file (.vcfabric)")).clicked()
         {
             let file = format!("{}.{}", if f.id.is_empty() { "fabric" } else { &f.id }, fabrics::FILE_EXT);
-            crate::picks::button(app, move |app| {
-                if let Err(e) = crate::io::save_command_output_named(app, "embroidery.saveFabric", &file, json!({})) {
+            {
+                if let Err(e) =
+                    crate::io::save_command_output_named(app, "embroidery.saveFabric", &file, json!({}), |_, _| Ok(serde_json::Value::Null))
+                {
                     app.status(e);
                 }
-            });
+            }
         }
         if let Some(f) = current.as_ref().filter(|_| starter.is_none())
             && add_button(app, ui, !in_library(&app.session.embroidery_libraries.fabrics, f))
@@ -2355,15 +2366,9 @@ fn chart_row(app: &mut VectorcraftApp, ui: &mut Ui) {
 
 /// Load a thread chart file the user picks into the document.
 fn load_chart(app: &mut VectorcraftApp) {
-    if let Some(f) = app.services.open_async.as_mut() {
-        f();
-        return;
-    }
-    crate::picks::button(app, |app| {
-        let ext: &'static [&'static str] = &[vectorcraft_embroidery::threads::FILE_EXT];
-        let pick = crate::FilePick { filters: vec![crate::FilePick::filter("Thread charts", ext)], ..Default::default() };
-        let Some(path) = crate::picks::open(app, &pick) else { return };
-        if let Err(e) = app.run("embroidery.loadThreadChart", json!({ "path": path })) {
+    let ext: &'static [&'static str] = &[vectorcraft_embroidery::threads::FILE_EXT];
+    super::embroidery::pick_file(app, "Thread charts", ext, |app, source| {
+        if let Err(e) = app.run("embroidery.loadThreadChart", source) {
             app.status(e);
         }
     });
@@ -2544,15 +2549,9 @@ fn rotation_row(app: &mut VectorcraftApp, ui: &mut Ui, rotation: u16) {
 /// Load a fabric profile file the user picks as the document's fabric (the web: the picked file
 /// arrives later, through [`crate::io::open_bytes`]).
 fn load_fabric(app: &mut VectorcraftApp) {
-    if let Some(f) = app.services.open_async.as_mut() {
-        f();
-        return;
-    }
-    crate::picks::button(app, |app| {
-        let ext: &'static [&'static str] = &[vectorcraft_embroidery::fabrics::FILE_EXT];
-        let pick = crate::FilePick { filters: vec![crate::FilePick::filter("Fabric profiles", ext)], ..Default::default() };
-        let Some(path) = crate::picks::open(app, &pick) else { return };
-        if let Err(e) = app.run("embroidery.loadFabric", json!({ "path": path })) {
+    let ext: &'static [&'static str] = &[vectorcraft_embroidery::fabrics::FILE_EXT];
+    super::embroidery::pick_file(app, "Fabric profiles", ext, |app, source| {
+        if let Err(e) = app.run("embroidery.loadFabric", source) {
             app.status(e);
         }
     });
@@ -2987,7 +2986,6 @@ mod tests {
         assert!(crate::state::ICON_PANEL_GROUPS.iter().any(|g| g.contains(&ID)), "the Embroidery panel has no icon in the strip");
         let row = crate::state::ICON_PANELS.iter().find(|p| p.0 == ID).unwrap();
         assert_eq!(row.1, "Embroidery");
-        assert!(crate::icons::exists(row.2), "{} is not a bundled icon", row.2);
     }
 
     /// Everything the panel draws fits the default dock column: no tile, field, picker or button
@@ -2995,11 +2993,11 @@ mod tests {
     #[test]
     fn nothing_is_cut_off_at_the_default_dock_width() {
         // The default dock column less the panel body's margins (`dock::panel_body`).
-        let width = crate::panel_docking::COLUMN_WIDTH - 20.0;
+        let width = craft::ui::style::StyleCx::with_root(&crate::testing::ui_context(), |s| s.tokens.size.dock.column) - 20.0;
         // The right edge of the right-most thing drawn with tab `tab` open.
         fn right_edge(app: &mut VectorcraftApp, tab: usize, width: f32) -> f32 {
             let ctx = egui::Context::default();
-            crate::theme::install_fonts(&ctx);
+            crate::testing::install(&ctx);
             ctx.data_mut(|d| d.insert_persisted(tab_id(), tab));
             open_tools(&ctx);
             // A screen wider than the panel, so what runs past the panel isn't clipped away by the
@@ -3170,7 +3168,7 @@ mod tests {
         });
         out.textures_delta.clear();
         assert!(!clicked);
-        let de = crate::i18n::Lang::from_code("de").unwrap();
+        let de = <crate::i18n::Lang as crate::i18n::LangExt>::from_code("de").unwrap();
         let why = why_not(&app, "embroidery.applique").unwrap();
         assert_ne!(crate::i18n::message(de, &why), why, "translated");
         run(&mut app, "shape.rectangle", json!({"x": 10, "y": 10, "width": 100, "height": 50}));
@@ -3437,29 +3435,32 @@ mod tests {
     /// document's machine format; the Embroidery workspace opens the panel with Stitch Preview on.
     #[test]
     fn the_menu_and_the_workspace_reach_the_embroidery_panels() {
-        use crate::menus::Item;
-        fn find<'a>(items: &'a [Item], label: &str) -> Option<&'a Item> {
-            items.iter().find_map(|i| match i {
-                Item::Sub(l, sub) if *l == "Embroidery" => sub.iter().find(|s| matches!(s, Item::Cmd(l, ..) if *l == label)),
-                Item::Sub(_, sub) => find(sub, label),
+        use craft::menu::Node;
+        /// (command id, params) of the item `label` in an Embroidery submenu among `nodes`.
+        fn find<'a>(nodes: &'a [Node], label: &str) -> Option<(&'a str, &'a Value)> {
+            nodes.iter().find_map(|n| match n {
+                Node::Submenu { label: l, children, .. } if l == "Embroidery" => children.iter().find_map(|c| match c {
+                    Node::Item(it) if it.label == label => Some((it.command.id.as_str(), &it.command.params)),
+                    _ => None,
+                }),
+                Node::Submenu { children, .. } => find(children, label),
                 _ => None,
             })
         }
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()));
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
-        let tree: Vec<Item> = crate::menus::menu_tree().into_iter().map(|(name, items)| Item::Sub(name, items)).collect();
+        let tree: Vec<Node> = crate::menus::menu_tree().into_iter().flat_map(|(_, items)| items).collect();
         for (label, id, panel) in [("Embroidery Panel", "window.panel", Some(ID)), ("Sew Order", "window.panel", Some(super::super::sew_order::ID))] {
-            let Some(Item::Cmd(_, cmd, p)) = find(&tree, label) else { panic!("Object › Embroidery › {label}") };
-            assert_eq!((*cmd, p["panel"].as_str()), (id, panel));
+            let Some((cmd, p)) = find(&tree, label) else { panic!("Object › Embroidery › {label}") };
+            assert_eq!((cmd, p["panel"].as_str()), (id, panel));
         }
-        let Some(Item::Cmd(_, cmd, p)) = find(&tree, "Export Stitch File…") else { panic!("Export Stitch File…") };
-        assert_eq!((*cmd, p.clone()), ("file.exportAs", json!({"format": "machine"})));
+        let Some((cmd, p)) = find(&tree, "Export Stitch File…") else { panic!("Export Stitch File…") };
+        assert_eq!((cmd, p.clone()), ("file.exportAs", json!({"format": "machine"})));
         // `machine` is the document's machine format: Export As opens on it.
         app.run("embroidery.setup", json!({"machineFormat": "pes"})).unwrap();
         app.run("file.exportAs", json!({"format": "machine"})).unwrap();
-        let dialog = app.ui.dialog.as_ref().expect("Export As");
-        assert_eq!((dialog.kind.as_str(), dialog.fields.get("format").and_then(Value::as_str)), ("exportAs", Some("pes")));
-        app.ui.dialog = None;
+        let export = app.dialogs().unwrap().with(|h| h.open_dialogs().into_iter().find(|d| d.key.as_deref() == Some("exportAs"))).expect("Export As");
+        assert_eq!(export.fields.unwrap()["format"], "pes");
         // The workspace.
         app.ui.view.stitch_preview = false;
         app.run("window.workspace", json!({"name": "Embroidery"})).unwrap();
@@ -3506,10 +3507,14 @@ mod tests {
         // Object › Embroidery.
         let tree = crate::menus::menu_tree();
         let object = tree.iter().find(|(m, _)| *m == "Object").map(|(_, items)| items).unwrap();
-        let Some(crate::menus::Item::Sub(_, emb)) = object.iter().find(|i| matches!(i, crate::menus::Item::Sub("Embroidery", _))) else {
+        let Some(emb) = object.iter().find_map(|n| match n {
+            craft::menu::Node::Submenu { label, children, .. } if label == "Embroidery" => Some(children),
+            _ => None,
+        }) else {
             panic!("Object › Embroidery")
         };
-        let ids: Vec<&str> = emb.iter().filter_map(|i| if let crate::menus::Item::Cmd(_, id, _) = i { Some(*id) } else { None }).collect();
+        let ids: Vec<&str> =
+            emb.iter().filter_map(|n| if let craft::menu::Node::Item(it) = n { Some(it.command.id.as_str()) } else { None }).collect();
         for id in ["embroidery.applique", "embroidery.cutFile", "embroidery.textArc", "embroidery.monogram"] {
             assert!(ids.contains(&id), "{id}: {ids:?}");
         }

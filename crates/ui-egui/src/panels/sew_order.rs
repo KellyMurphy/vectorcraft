@@ -16,8 +16,8 @@ use vectorcraft_geom::Point;
 
 use super::{pstate, set_pstate};
 use crate::VectorcraftApp;
-use crate::theme::Tokens;
-use crate::widgets;
+use crate::embroidery_tokens::Tokens;
+use crate::embroidery_widgets as widgets;
 
 pub const ID: &str = "sewOrder";
 const LABEL_W: f32 = 112.0;
@@ -575,7 +575,7 @@ mod tests {
     #[test]
     fn nothing_is_cut_off_at_the_default_dock_width() {
         // The default dock column less the panel body's margins (`dock::panel_body`).
-        let width = crate::panel_docking::COLUMN_WIDTH - 20.0;
+        let width = craft::ui::style::StyleCx::with_root(&crate::testing::ui_context(), |s| s.tokens.size.dock.column) - 20.0;
         let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
         let run = |app: &mut VectorcraftApp, id: &str, p: Value| app.session.execute(id, &p).unwrap();
         run(&mut app, "file.new", json!({"width": 300, "height": 200}));
@@ -585,7 +585,7 @@ mod tests {
         run(&mut app, "path.create", json!({"d": "M 20 150 L 280 150"}));
         run(&mut app, "embroidery.set", json!({"type": "satin", "width": 3}));
         let ctx = egui::Context::default();
-        crate::theme::install_fonts(&ctx);
+        crate::testing::install(&ctx);
         let screen = Rect::from_min_size(Pos2::ZERO, vec2(width, 4000.0));
         let mut right = 0.0f32;
         for k in 0..3 {

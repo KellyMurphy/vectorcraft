@@ -9,7 +9,7 @@ use vectorcraft_embroidery::{borders, generate, kinds, motifs};
 use vectorcraft_geom::Point;
 use vectorcraft_geom::{Anchor, FillRule, PathData, SubPath};
 
-use crate::theme::Tokens;
+use crate::embroidery_tokens::Tokens;
 
 /// A picture: runs of needle points, mm, and their box.
 #[derive(Clone, Debug, Default)]

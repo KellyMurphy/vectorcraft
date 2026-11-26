@@ -1,8 +1,15 @@
 //! View › Stitch Preview: the embroidery design's stitches on fabric over the art, the hoop's
 //! sewing field and the design checker's findings.
 
-use super::outline::to_screen_path;
-use super::{Color32, Point, Shape, Stroke, Tokens, VectorcraftApp, Xf};
+use craft::behavior::CanvasView as Xf;
+use craft::ui::canvas::CanvasSpace;
+use egui::{Color32, Pos2, Shape, Stroke, pos2};
+use vectorcraft_geom::{BezPath, PathEl, Point};
+
+use super::BodyKind;
+use crate::VectorcraftApp;
+use crate::doc_windows::Win;
+use crate::embroidery_tokens::Tokens;
 
 // Stitch Preview's fabric (undyed linen, mostly hiding the art under the stitches) and thread
 // width (a common 40-weight thread), shared with the rendered preview (`embroidery.preview`).
@@ -44,6 +51,48 @@ pub(super) fn stitch_plan<'a>(
         });
     }
     cache.get_or_insert_with(|| StitchMemo { doc: doc.clone(), plan: Default::default(), findings: Default::default(), density: Default::default() })
+}
+
+/// The canvas seam: View › Stitch Preview (and the Sew Order player) over the live canvas of
+/// window `win`, the one whose document the panels and the stitch cache follow.
+pub(super) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui, space: &CanvasSpace, win: Win, kind: BodyKind) {
+    if kind != BodyKind::Live {
+        return;
+    }
+    let Some(doc) = app.session.documents().get(win.0).map(|st| st.doc.clone()) else { return };
+    let rect = space.view.rect;
+    let painter = ui.painter_at(rect);
+    let t = Tokens::get(ui.ctx());
+    draw_preview(app, &painter, &space.view, &doc, rect, &t);
+}
+
+/// Path `bp` in document units as screen polylines, one per subpath, flattened to about a quarter
+/// of a screen point.
+fn to_screen_path(bp: &BezPath, xf: &Xf) -> Vec<Vec<Pos2>> {
+    let mut out: Vec<Vec<Pos2>> = vec![];
+    let mut t = bp.clone();
+    t.apply_affine(xf.affine());
+    let mut cur: Vec<Pos2> = vec![];
+    vectorcraft_geom::flatten(t.iter(), 0.25, &mut |el| match el {
+        PathEl::MoveTo(p) => {
+            if cur.len() > 1 {
+                out.push(std::mem::take(&mut cur));
+            }
+            cur.clear();
+            cur.push(pos2(p.x as f32, p.y as f32));
+        }
+        PathEl::LineTo(p) => cur.push(pos2(p.x as f32, p.y as f32)),
+        PathEl::ClosePath => {
+            if let Some(f) = cur.first().copied() {
+                cur.push(f);
+            }
+        }
+        _ => {}
+    });
+    if cur.len() > 1 {
+        out.push(cur);
+    }
+    out
 }
 
 /// View › Stitch Preview over the canvas (`area`), when it is on: the stitches, the density map
@@ -193,7 +242,7 @@ pub(super) fn draw_stitches(painter: &egui::Painter, xf: &Xf, doc: &vectorcraft_
     let [r, g, b, a] = FABRIC;
     let fabric = Color32::from_rgba_unmultiplied(r, g, b, a);
     for ab in &doc.artboards {
-        painter.add(Shape::convex_polygon(xf.quad(ab.rect), fabric, Stroke::NONE));
+        painter.add(Shape::convex_polygon(xf.quad(ab.rect).to_vec(), fabric, Stroke::NONE));
     }
     let at = |x: f64, y: f64| xf.to_screen(Point::new(x / PT_MM, y / PT_MM));
     let width = ((THREAD_MM / PT_MM) * xf.zoom).clamp(0.5, 8.0) as f32;
@@ -229,7 +278,7 @@ pub(super) fn draw_played(
     let [r, g, b, a] = FABRIC;
     let fabric = Color32::from_rgba_unmultiplied(r, g, b, a);
     for ab in &doc.artboards {
-        painter.add(Shape::convex_polygon(xf.quad(ab.rect), fabric, Stroke::NONE));
+        painter.add(Shape::convex_polygon(xf.quad(ab.rect).to_vec(), fabric, Stroke::NONE));
     }
     let to = |x: f64, y: f64| xf.to_screen(Point::new(x / PT_MM, y / PT_MM));
     let width = ((THREAD_MM / PT_MM) * xf.zoom).clamp(0.5, 8.0) as f32;
@@ -317,7 +366,7 @@ impl std::fmt::Debug for RealisticFrame {
 }
 
 fn same_view(a: &Xf, b: &Xf) -> bool {
-    a.rect == b.rect && a.zoom == b.zoom && a.center == b.center && a.rot == b.rot
+    a.rect == b.rect && a.zoom == b.zoom && a.center == b.center && a.rotation == b.rotation && a.flip_x == b.flip_x
 }
 
 /// View › Realistic Stitches: the design drawn as sewn thread on the fabric's texture

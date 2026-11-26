@@ -3,86 +3,80 @@
 //! width, 85.60 mm by ISO/IEC 7810 ID-1, or 100 mm of a ruler) at the density it has; dragging the
 //! bar's end until it matches the reference, or typing what the bar measures, sets the density.
 //! OK keeps it as Preferences › General › Screen Resolution for Real Size (`screenPpi`); Reset
-//! goes back to not calibrated (the system's reference density).
+//! goes back to not calibrated (the host's reading of the display, else the system's reference
+//! density), which OK stores as 0.
 //!
-//! Fields: `ppi` (device pixels per inch), `reference` (`card` | `ruler`), `measured` (mm, text,
+//! The dialog's key on the host is `calibrateRealSize`. Fields: `ppi` (device pixels per inch), `reference` (`card` | `ruler`), `measured` (mm, text,
 //! what the bar measures; applied with Apply) and `auto` (not calibrated: OK stores 0).
 
+use craft::ui::contract::Bind;
+use craft::ui::patterns::form_dialogs::{CustomContext, DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
+use craft::ui::runtime::env::Label;
 use serde_json::{Value, json};
 
-use super::{DialogResult, DialogSpec, form};
-use crate::state::Dialog;
-use crate::theme::Tokens;
-use crate::{VectorcraftApp, widgets};
+use crate::VectorcraftApp;
+use crate::embroidery_tokens::Tokens;
+use crate::real_size::PPI_RANGE;
 
-/// The dialog kind of Calibrate Real Size.
+/// The dialog's key on the host.
 pub(crate) const KIND: &str = "calibrateRealSize";
-
-pub(super) const SPEC: DialogSpec = DialogSpec {
-    heading: |_| tl!("Calibrate Real Size").into(),
-    body,
-    confirm,
-    reset: Some(reset),
-    min_width: 420.0,
-    inputs: |_| &["ppi", "reference", "measured", "auto"],
-    ..DialogSpec::FORM
-};
 
 /// The references, their lengths in mm.
 const CARD_MM: f64 = 85.60;
 const RULER_MM: f64 = 100.0;
 
-/// Width of the label column.
-const LABEL_W: f32 = 120.0;
-
-fn reference_mm(d: &Dialog) -> f64 {
-    if d.str("reference") == "ruler" { RULER_MM } else { CARD_MM }
-}
-
-/// The fields the dialog opens with: the density View › Real Size uses now.
-pub(crate) fn fields(app: &VectorcraftApp) -> Value {
-    let (ppi, calibrated) = crate::canvas::screen_ppi(app.session.prefs.screen_ppi, app.canvas_density);
-    json!({ "ppi": round(ppi), "reference": "card", "measured": "", "auto": !calibrated })
-}
-
-/// Open the dialog.
-pub(crate) fn open(app: &mut VectorcraftApp) {
-    let fields = fields(app);
-    app.ui.dialog = Some(Dialog::new(KIND, fields));
+fn reference_mm(fields: &DialogFields) -> f64 {
+    if fields.text("reference") == Some("ruler") { RULER_MM } else { CARD_MM }
 }
 
 fn round(ppi: f64) -> f64 {
     (ppi * 10.0).round() / 10.0
 }
 
-/// The density in the dialog, kept within the range calibration takes.
-fn ppi(d: &Dialog) -> f64 {
-    let v = d.f64("ppi", 96.0);
-    if v.is_finite() { v.clamp(*crate::canvas::PPI_RANGE.start(), *crate::canvas::PPI_RANGE.end()) } else { 96.0 }
+/// The density in the fields, kept within the range calibration takes.
+fn ppi(fields: &DialogFields) -> f64 {
+    let v = fields.number("ppi").or_else(|| fields.int("ppi").map(|i| i as f64)).unwrap_or(96.0);
+    if v.is_finite() { v.clamp(*PPI_RANGE.start(), *PPI_RANGE.end()) } else { 96.0 }
 }
 
-fn set_ppi(d: &mut Dialog, ppi: f64) {
+/// Sets the density (calibrated from now on).
+fn set_ppi(fields: &mut DialogFields, ppi: f64) {
     if ppi.is_finite() {
-        let ppi = ppi.clamp(*crate::canvas::PPI_RANGE.start(), *crate::canvas::PPI_RANGE.end());
-        d.fields.insert("ppi".into(), json!(round(ppi)));
-        d.fields.insert("auto".into(), json!(false));
+        fields.set("ppi", FieldValue::Number(round(ppi.clamp(*PPI_RANGE.start(), *PPI_RANGE.end()))));
+        fields.set("auto", FieldValue::Bool(false));
     }
 }
 
-fn body(_app: &mut VectorcraftApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
+/// The density View › Real Size uses now, and whether it is calibrated.
+fn in_use(app: &VectorcraftApp) -> (f64, bool) {
+    let (ppi, calibrated) = crate::real_size::screen_ppi(app);
+    (round(ppi), calibrated)
+}
+
+/// The rows. `uncalibrated` is the density Reset goes back to.
+fn params(uncalibrated: f64, opened_ppi: f64) -> Vec<Param> {
+    let refs = vec![("card".to_owned(), Label::from(tl!("Bank Card Width (85.60 mm)"))), ("ruler".to_owned(), Label::from(tl!("100 mm on a Ruler")))];
+    vec![
+        Param::new("reference", tl!("Reference"), ParamKind::radio(refs, Some("card".to_owned()))),
+        Param::custom("bar", tl!("Reference"), bar_row).full_width(),
+        Param::new("ppi", tl!("Resolution:"), ParamKind::number(Some(*PPI_RANGE.start()), Some(*PPI_RANGE.end()), opened_ppi, 0.1, 1)),
+        Param::custom("measured", tl!("The Bar Measures:"), measured_row),
+        Param::custom("auto", "", move |ui, fields, cx| status_row(ui, fields, cx, uncalibrated)).full_width(),
+    ]
+}
+
+/// The hint and the bar: the reference's length at the fields' density, with a handle at its end
+/// that sets the density as it is dragged.
+fn bar_row(ui: &mut egui::Ui, fields: &mut DialogFields, _cx: &mut CustomContext) -> egui::Response {
     let t = Tokens::get(ui.ctx());
     let ppp = ui.ctx().pixels_per_point().max(0.1);
-    let refs = [("card", tl!("Bank Card Width (85.60 mm)")), ("ruler", tl!("100 mm on a Ruler"))];
-    form::choice(ui, d, "reference", tl!("Reference"), (LABEL_W, 220.0), &refs);
-    ui.add_space(6.0);
     let hint = tl!("Hold the card or ruler against the screen and drag the end of the bar until the bar is exactly as long.");
     ui.add(egui::Label::new(egui::RichText::new(hint).color(t.text_dim)).wrap());
     ui.add_space(8.0);
-    // The bar: the reference's length at the dialog's density, in screen points.
-    let mm = reference_mm(d);
-    let len = (mm / 25.4 * ppi(d) / f64::from(ppp)) as f32;
+    let mm = reference_mm(fields);
+    let len = (mm / 25.4 * ppi(fields) / f64::from(ppp)) as f32;
     let height = 28.0;
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(len + 16.0, height + 14.0), egui::Sense::hover());
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(len + 16.0, height + 14.0), egui::Sense::hover());
     let bar = egui::Rect::from_min_size(rect.min, egui::vec2(len, height));
     let painter = ui.painter_at(rect);
     painter.rect_filled(bar, 2.0, t.accent.gamma_multiply(0.35));
@@ -103,150 +97,127 @@ fn body(_app: &mut VectorcraftApp, ui: &mut egui::Ui, d: &mut Dialog) -> bool {
     painter.rect_filled(handle.shrink2(egui::vec2(3.0, 0.0)), 2.0, if r.hovered() || r.dragged() { t.accent } else { t.text });
     if r.dragged() {
         let new_len = f64::from((len + r.drag_delta().x).max(20.0));
-        set_ppi(d, new_len * f64::from(ppp) * 25.4 / mm);
+        set_ppi(fields, new_len * f64::from(ppp) * 25.4 / mm);
     }
-    ui.add_space(6.0);
-    // Or type it: the density itself, or what the bar measures now.
-    widgets::label_row(ui, tl!("Resolution:"), LABEL_W, |ui| {
-        if form::text(ui, d, "ppi", 80.0) {
-            d.fields.insert("auto".into(), json!(false));
+    response.union(r)
+}
+
+/// What the bar measures, typed, and Apply, which sets the density from it.
+fn measured_row(ui: &mut egui::Ui, fields: &mut DialogFields, _cx: &mut CustomContext) -> egui::Response {
+    ui.horizontal(|ui| {
+        use craft::ui::contract::{Props as _, Show as _};
+        let mut text = fields.text("measured").unwrap_or_default().to_string();
+        let shown = craft::ui::text::TextField::new(tl!("The Bar Measures"), Bind::given(text.clone())).id_salt("measured").width_chars(8).show(ui);
+        if let Some(typed) = shown.value() {
+            text = typed.clone();
+            fields.set("measured", FieldValue::Text(text.clone()));
         }
-        widgets::dim_label(ui, "ppi");
-    });
-    widgets::label_row(ui, tl!("The Bar Measures:"), LABEL_W, |ui| {
-        form::text(ui, d, "measured", 80.0);
-        widgets::dim_label(ui, "mm");
-        let measured = d.f64("measured", 0.0);
+        let edit = shown.response.clone();
+        ui.label("mm");
+        let measured = text.trim().replace(',', ".").parse::<f64>().unwrap_or(0.0);
         let ok = measured.is_finite() && measured > 1.0;
-        if ui.add_enabled_ui(ok, |ui| widgets::flat_button(ui, tl!("Apply"), 56.0)).inner.clicked() {
+        if ui.add_enabled(ok, egui::Button::new(tl!("Apply"))).clicked() {
             // The bar drew `mm` at this density but measures `measured`.
-            let now = ppi(d);
-            set_ppi(d, now * mm / measured);
-            d.fields.insert("measured".into(), json!(""));
+            let (now, mm) = (ppi(fields), reference_mm(fields));
+            set_ppi(fields, now * mm / measured);
+            fields.set("measured", FieldValue::Text(String::new()));
         }
-    });
-    if d.bool("auto") {
-        ui.add_space(4.0);
-        widgets::dim_label(ui, tl!("Not calibrated: the system's display scale is assumed."));
+        edit
+    })
+    .inner
+}
+
+/// Not calibrated, said so; else Reset, which goes back to it.
+fn status_row(ui: &mut egui::Ui, fields: &mut DialogFields, _cx: &mut CustomContext, uncalibrated: f64) -> egui::Response {
+    let t = Tokens::get(ui.ctx());
+    if fields.bool("auto") == Some(true) {
+        return ui.label(egui::RichText::new(tl!("Not calibrated: the system's display scale is assumed.")).color(t.text_dim));
     }
-    false
+    let r = ui.button(tl!("Reset"));
+    if r.clicked() {
+        fields.set("ppi", FieldValue::Number(uncalibrated));
+        fields.set("measured", FieldValue::Text(String::new()));
+        fields.set("auto", FieldValue::Bool(true));
+    }
+    r
 }
 
-fn reset(app: &VectorcraftApp, d: &mut Dialog) -> Result<(), String> {
-    let (ppi, _) = crate::canvas::screen_ppi(0.0, app.canvas_density);
-    d.fields.insert("ppi".into(), json!(round(ppi)));
-    d.fields.insert("measured".into(), json!(""));
-    d.fields.insert("auto".into(), json!(true));
-    Ok(())
+/// What OK stores as `screenPpi`: 0 when not calibrated, else the density.
+fn stored(fields: &DialogFields, opened_ppi: f64) -> f64 {
+    let value = ppi(fields);
+    // A density typed into the Resolution field calibrates too.
+    if fields.bool("auto") == Some(true) && (value - opened_ppi).abs() < 0.05 { 0.0 } else { value }
 }
 
-fn confirm(app: &mut VectorcraftApp, d: &Dialog) -> DialogResult {
-    let value = if d.bool("auto") { 0.0 } else { ppi(d) };
-    app.run("prefs.set", json!({ "key": "screenPpi", "value": value }))?;
-    app.ui.dialog = None;
-    Ok(json!({ "screenPpi": value }))
+/// Open the dialog on the density View › Real Size uses now.
+pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+    let ctx = app.ui_ctx.clone().ok_or("no window")?;
+    let (ppi_now, calibrated) = in_use(app);
+    let pref = app.session.prefs.screen_ppi;
+    app.session.prefs.screen_ppi = 0.0;
+    let (uncalibrated, _) = in_use(app);
+    app.session.prefs.screen_ppi = pref;
+    let fields = DialogFields::from_pairs([
+        ("ppi", FieldValue::Number(ppi_now)),
+        ("reference", FieldValue::Text("card".into())),
+        ("measured", FieldValue::Text(String::new())),
+        ("auto", FieldValue::Bool(!calibrated)),
+    ]);
+    let dialog = HostedParamDialog::new(&ctx, KIND, fields, move |fields| {
+        ParamDialog::new(KIND, tl!("Calibrate Real Size"), params(uncalibrated, ppi_now)).values(Bind::bound(fields))
+    });
+    let ok = move |app: &mut VectorcraftApp, result: &ParamResult| -> Result<(), String> {
+        let value = stored(&result.fields, ppi_now);
+        app.run("prefs.set", json!({ "key": "screenPpi", "value": value }))?;
+        Ok(())
+    };
+    super::host::open_held(app, dialog, ok).ok_or("no window")?;
+    Ok(Value::Null)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn app() -> VectorcraftApp {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
-        app.canvas_density = (1.25, 1.0);
-        app
+    fn fields(pairs: &[(&str, FieldValue)]) -> DialogFields {
+        DialogFields::from_pairs(pairs.iter().cloned())
     }
 
-    #[test]
-    fn it_opens_on_the_density_in_use_and_stores_what_was_set() {
-        let mut app = app();
-        open(&mut app);
-        let d = app.ui.dialog.clone().unwrap();
-        assert_eq!(d.kind, KIND);
-        // Not calibrated: 96 per inch at the 125% display scale.
-        assert_eq!(d.f64("ppi", 0.0), 120.0);
-        assert!(d.bool("auto"));
-        let mut d = d;
-        set_ppi(&mut d, 189.7);
-        confirm(&mut app, &d).unwrap();
-        assert!(app.ui.dialog.is_none());
-        assert_eq!(app.session.prefs.screen_ppi, 189.7);
-        open(&mut app);
-        let mut d = app.ui.dialog.clone().unwrap();
-        assert_eq!((d.f64("ppi", 0.0), d.bool("auto")), (189.7, false));
-        // Reset: back to not calibrated.
-        reset(&app, &mut d).unwrap();
-        confirm(&mut app, &d).unwrap();
-        assert_eq!(app.session.prefs.screen_ppi, 0.0);
-    }
-
-    #[test]
-    fn real_size_zooms_so_a_millimetre_is_a_millimetre() {
-        let mut app = app();
-        app.session.execute("file.new", &json!({"width": 200, "height": 100})).unwrap();
-        app.session.execute("shape.rectangle", &json!({"x": 20, "y": 20, "width": 40, "height": 30})).unwrap();
-        app.session.execute("select.none", &json!({})).unwrap();
-        // Not calibrated: 96 per inch at the system's scale, a CSS inch: 96 screen points an inch.
-        let r = app.run("view.realSize", json!({})).unwrap();
-        assert_eq!(r["calibrated"], json!(false));
-        assert!((r["zoom"].as_f64().unwrap() - 96.0 / 72.0).abs() < 1e-9, "{r}");
-        // A 180 ppi screen drawn at 1.25 device pixels a point: an inch is 144 points.
-        app.run("prefs.set", json!({"key": "screenPpi", "value": 180})).unwrap();
-        let r = app.run("view.realSize", json!({})).unwrap();
-        assert_eq!((r["ppi"].as_f64(), r["calibrated"].as_bool()), (Some(180.0), Some(true)));
-        let v = app.view().unwrap();
-        assert!((v.zoom - 2.0).abs() < 1e-9, "{}", v.zoom);
-        // Centred on the art.
-        assert_eq!((v.center.x, v.center.y), (40.0, 35.0));
-        // The app's own UI scaling doesn't change the true size.
-        app.canvas_density = (2.5, 2.0);
-        let r = app.run("view.realSize", json!({})).unwrap();
-        assert!((r["zoom"].as_f64().unwrap() - 1.0).abs() < 1e-9, "{r}");
-        // An uncalibrated estimate leaves the UI scaling out too.
-        app.run("prefs.set", json!({"key": "screenPpi", "value": 0})).unwrap();
-        let r = app.run("view.realSize", json!({})).unwrap();
-        assert_eq!(r["ppi"].as_f64(), Some(120.0));
-    }
-
+    /// A bar that measures less than the reference means a denser screen; values out of range are
+    /// held in, and what OK stores is 0 only while the dialog is still not calibrated.
     #[test]
     fn a_measured_bar_sets_the_density_and_out_of_range_values_are_held_in() {
-        let mut d = Dialog::new(KIND, json!({"ppi": 100, "reference": "ruler", "measured": "", "auto": true}));
+        let mut f = fields(&[("ppi", FieldValue::Number(100.0)), ("reference", FieldValue::Text("ruler".into())), ("auto", FieldValue::Bool(true))]);
+        assert_eq!(stored(&f, 100.0), 0.0, "not calibrated");
         // A 100 mm bar drawn at 100 ppi that measures 80 mm: the screen is denser, 125 ppi.
-        let (now, mm) = (ppi(&d), reference_mm(&d));
-        set_ppi(&mut d, now * mm / 80.0);
-        assert_eq!(ppi(&d), 125.0);
-        assert!(!d.bool("auto"));
-        set_ppi(&mut d, 5.0);
-        assert_eq!(ppi(&d), 30.0);
-        d.fields.insert("ppi".into(), json!("lots"));
-        assert_eq!(ppi(&d), 96.0);
+        let (now, mm) = (ppi(&f), reference_mm(&f));
+        set_ppi(&mut f, now * mm / 80.0);
+        assert_eq!(ppi(&f), 125.0);
+        assert_eq!(f.bool("auto"), Some(false));
+        assert_eq!(stored(&f, 100.0), 125.0);
+        set_ppi(&mut f, 5.0);
+        assert_eq!(ppi(&f), 30.0);
+        f.set("ppi", FieldValue::Number(f64::NAN));
+        assert_eq!(ppi(&f), 96.0);
+        // A density typed over the uncalibrated one calibrates.
+        let typed = fields(&[("ppi", FieldValue::Number(140.0)), ("auto", FieldValue::Bool(true))]);
+        assert_eq!(stored(&typed, 96.0), 140.0);
     }
 
+    /// The menu item opens the dialog on the density in use; OK stores it as Screen Resolution for
+    /// Real Size.
     #[test]
-    fn the_dialog_draws_its_bar_at_the_density() {
-        let mut app = app();
-        open(&mut app);
-        let mut d = app.ui.dialog.clone().unwrap();
-        let ctx = egui::Context::default();
-        let mut drawn = false;
-        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
-            drawn = !body(&mut app, ui, &mut d);
-        });
-        out.textures_delta.clear();
-        // The hint and the reference's name are drawn.
-        let mut texts = vec![];
-        fn collect(s: &egui::Shape, out: &mut Vec<String>) {
-            match s {
-                egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
-                egui::Shape::Vec(v) => v.iter().for_each(|s| collect(s, out)),
-                _ => {}
-            }
-        }
-        for c in &out.shapes {
-            collect(&c.shape, &mut texts);
-        }
-        assert!(texts.iter().any(|t| t.contains("85.60 mm")), "{texts:?}");
-        assert!(drawn);
-        assert_eq!(d.str("reference"), "card");
+    fn the_menu_item_opens_the_dialog_and_ok_stores_the_density() {
+        let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()));
+        crate::menus::invoke(&mut app, "view.calibrateRealSize", json!({}));
+        let (ctx, host) = (app.ui_ctx.clone().unwrap(), app.dialogs().unwrap());
+        let entry = host.with(|h| h.open_dialogs().into_iter().find(|d| d.key.as_deref() == Some(KIND))).expect("the dialog opens");
+        let shown = entry.fields.unwrap();
+        assert_eq!(shown["auto"], json!(true), "{shown}");
+        host.with(|h| h.set_json_field(&ctx, entry.id, "ppi", json!(189.7))).unwrap();
+        host.with(|h| h.set_json_field(&ctx, entry.id, "auto", json!(false))).unwrap();
+        host.with(|h| h.confirm_by_id(&ctx, entry.id));
+        crate::dialogs::host::pump(&mut app, &ctx);
+        assert_eq!(app.session.prefs.screen_ppi, 189.7);
     }
 }

@@ -8,7 +8,7 @@ use serde_json::Value;
 use vectorcraft_engine::cmd::embroidery_font_editor::{trace_chars, trace_letter};
 
 use crate::VectorcraftApp;
-use crate::theme::Tokens;
+use crate::embroidery_tokens::Tokens;
 
 /// How long a frame spends tracing, seconds: the window stays responsive.
 const FRAME_BUDGET: f64 = 0.03;
@@ -65,11 +65,11 @@ pub fn poll(app: &mut VectorcraftApp, ctx: &egui::Context) {
     let family = job.family.clone();
     ctx.set_cursor_icon(egui::CursorIcon::Progress);
     ctx.request_repaint();
-    let cancel = crate::dialogs::modal::show(ctx, tl!("Tracing Font"), egui::Id::unique("font-trace-progress"), 0.0, 16, |ui| {
+    let cancel = egui::Modal::new(egui::Id::unique("font-trace-progress")).show(ctx, |ui| {
         ui.set_width(320.0);
-        crate::dialogs::modal::heading(ui, &crate::i18n::fmt(tl!("Tracing {family}"), &[("family", &family)]));
-        ui.add_space(6.0);
         let t = Tokens::get(ui.ctx());
+        ui.label(egui::RichText::new(crate::i18n::fmt(tl!("Tracing {family}"), &[("family", &family)])).size(14.0).strong().color(t.text_strong));
+        ui.add_space(6.0);
         let part = if total == 0 { 1.0 } else { done as f32 / total as f32 };
         ui.add(egui::ProgressBar::new(part).fill(t.accent).show_percentage());
         ui.add_space(4.0);
@@ -81,19 +81,20 @@ pub fn poll(app: &mut VectorcraftApp, ctx: &egui::Context) {
         // Cancel at the right, in a row only as tall as the button.
         ui.horizontal(|ui| {
             ui.add_space((ui.available_width() - 80.0).max(0.0));
-            crate::widgets::flat_button(ui, tl!("Cancel"), 80.0).clicked()
+            crate::embroidery_widgets::flat_button(ui, tl!("Cancel"), 80.0).clicked()
         })
         .inner
     });
-    // Cancel (or Escape): nothing opens; the letters traced so far stay traced for next time.
-    if cancel == Some(true) || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+    // The letters traced so far stay traced for next time.
+    // Cancel: nothing opens. Escape cancels too (`shortcuts::escape`).
+    if cancel.inner || cancel.should_close() {
         app.font_trace = None;
     }
 }
 
 /// Seconds, for timing a frame's work.
 fn now() -> f64 {
-    crate::now_ms() / 1000.0
+    craft::platform::clock::monotonic_ms() / 1000.0
 }
 
 #[cfg(test)]
@@ -111,13 +112,16 @@ mod tests {
     /// A context drawing as the app does (its fonts and theme).
     fn context() -> egui::Context {
         let ctx = egui::Context::default();
-        crate::theme::install_fonts(&ctx);
-        crate::theme::apply(&ctx, Default::default());
+        crate::testing::install(&ctx);
         ctx
     }
 
     fn frame(app: &mut VectorcraftApp, ctx: &egui::Context, input: egui::RawInput) -> egui::FullOutput {
-        let mut out = ctx.run_ui(input, |ui| poll(app, &ui.ctx().clone()));
+        let mut out = ctx.run_ui(input, |ui| {
+            // As the app's frame: its keys (Escape) first, then the work.
+            crate::shortcuts::escape(app, ui.ctx());
+            poll(app, &ui.ctx().clone());
+        });
         out.textures_delta.clear();
         out
     }
@@ -175,8 +179,7 @@ mod cancel_tests {
         };
         let mut app = VectorcraftApp::new(Session::new(), Default::default());
         let ctx = egui::Context::default();
-        crate::theme::install_fonts(&ctx);
-        crate::theme::apply(&ctx, Default::default());
+        crate::testing::install(&ctx);
         let screen = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 900.0)));
         let docs = app.session.documents().len();
         start(&mut app, json!({ "from": family, "chars": "a-zA-Z", "name": "Cancel Button Test" }));

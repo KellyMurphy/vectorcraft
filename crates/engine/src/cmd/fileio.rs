@@ -38,7 +38,7 @@ mod encode;
 pub mod eps;
 mod export;
 pub(crate) mod imagemap;
-mod importer;
+pub(crate) mod importer;
 pub mod jxlread;
 mod legacy_ai;
 mod load;
@@ -80,10 +80,10 @@ pub(crate) use encode::{anti_alias, background, with_single_artboard};
 pub(crate) use export::with_artboard_fills;
 pub(crate) use export::{EXPORT_PARAMS, export_crop, isolated};
 pub use export::{export_doc, export_source, selection_doc, unused_option_notes};
+pub(crate) use load::decode_native_file;
 use load::err;
 pub(crate) use load::import_svg;
 pub(crate) use load::is_placeholder;
-pub(crate) use load::native_file;
 pub(crate) use load::page_or_editing_data;
 pub(crate) use load::source;
 pub use load::{
@@ -169,8 +169,8 @@ pub use formats::{
     BORDER_PATTERN_EXTS, DOC_EXTS, DOCX_EXTS, FABRIC_EXTS, FORMATS, Format, FormatOption, HOOP_EXTS, MAX_BATCH_FORMATS, OPEN_EXTS, PLACE_EXTS,
     RTF_EXTS, STITCH_STYLE_EXTS, TEXT_EXTS, THREAD_CHART_EXTS, UNASSOCIATED_EXTS, batch_formats, builtin_open_filters, export_extensions, extension,
     file_stem, format, format_for_name, has_own_title, importer_formats, library_open_filters, open_extensions, open_filters, opens_as_other,
-    opens_with_importer, place_filters, plugin_formats, read_extensions, readable_format, readable_format_for_name, sibling_path, titled_for_export,
-    writable_format,
+    opens_with_importer, place_dialog_filters, place_filters, places_with_importer, plugin_formats, read_extensions, readable_format,
+    readable_format_for_name, sibling_path, titled_for_export, writable_format,
 };
 
 #[cfg(test)]
